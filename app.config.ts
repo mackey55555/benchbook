@@ -13,7 +13,7 @@ const withAndroid = process.env.BENCHBOOK_ANDROID === '1';
 const config: ExpoConfig = {
   name: 'Benchbook',
   slug: 'benchbook',
-  version: '1.0.0',
+  version: '1.1.0',
   scheme: 'benchbook',
   platforms: withAndroid ? ['ios', 'android'] : ['ios'],
   ...(withAndroid ? { android: { package: 'jp.artilab.benchbook' } } : {}),
