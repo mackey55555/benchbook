@@ -10,6 +10,7 @@ import { Button, Row } from './components';
 import { DialogHost, showDialog } from './dialog';
 import { Text } from './Text';
 import { WIDE_PAGE_WIDTH, colors } from './theme';
+import { useTabletLandscapePad } from './device';
 
 /** HTMLの横幅（px）。A4を96dpiで表した幅で、viewport と揃える */
 const SHEET_WIDTH = 794;
@@ -22,6 +23,7 @@ const REPORT_HEIGHT = `(function(){var h=function(){window.ReactNativeWebView.po
  * html は開いている間だけ必要。name は共有するファイルの名前。
  */
 export function ShareSheet(props: { visible: boolean; html: string; name: string; onClose: () => void }) {
+  const topPad = useTabletLandscapePad();
   const { visible, html, name, onClose } = props;
   const { width } = useWindowDimensions();
   const sheetRef = useRef<ComponentRef<typeof View>>(null);
@@ -47,7 +49,7 @@ export function ShareSheet(props: { visible: boolean; html: string; name: string
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaProvider>
-        <SafeAreaView style={styles.container}>
+        <SafeAreaView style={[styles.container, topPad]}>
           <Row style={styles.header}>
             <Text style={styles.title}>共有</Text>
             <View style={styles.flex} />

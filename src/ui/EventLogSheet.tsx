@@ -32,6 +32,7 @@ import { Text } from './Text';
 import { colors, page, sideColor } from './theme';
 import { attempt } from './useGame';
 import { DialogHost, showDialog } from './dialog';
+import { useTabletLandscapePad } from './device';
 
 const EDITABLE_TYPES: EventType[] = [
   'FG2_MADE',
@@ -91,6 +92,7 @@ export function EventLogSheet(props: {
   onClose: () => void;
   onChanged: () => void;
 }) {
+  const topPad = useTabletLandscapePad();
   const { visible, bundle, period, onClose, onChanged } = props;
   const [filter, setFilter] = useState<number | 'all'>(period ?? 'all');
   const [target, setTarget] = useState<Target | null>(null);
@@ -324,7 +326,7 @@ export function EventLogSheet(props: {
       supportedOrientations={['portrait', 'landscape']}
     >
       <SafeAreaProvider>
-        <SafeAreaView style={styles.container}>
+        <SafeAreaView style={[styles.container, topPad]}>
           <Row style={styles.header}>
             <Text style={styles.title}>記録ログ</Text>
             <View style={styles.flex} />

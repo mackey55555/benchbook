@@ -22,6 +22,7 @@ import { DialogHost } from './dialog';
 import { Text } from './Text';
 import { colors, radius, sideBg, sideColor } from './theme';
 import { attempt } from './useGame';
+import { useTabletLandscapePad } from './device';
 
 interface Cell {
   side: Side;
@@ -51,6 +52,7 @@ export function QuickFixSheet(props: {
   onChanged: () => void;
   onOpenLog: () => void;
 }) {
+  const topPad = useTabletLandscapePad();
   const { visible, bundle, choosePeriod, onClose, onChanged, onOpenLog } = props;
   const { game, events, roster } = bundle;
   const { width, height } = useWindowDimensions();
@@ -203,7 +205,7 @@ export function QuickFixSheet(props: {
       supportedOrientations={['portrait', 'landscape']}
     >
       <SafeAreaProvider>
-        <SafeAreaView style={styles.container}>
+        <SafeAreaView style={[styles.container, topPad]}>
           <Row style={styles.header}>
             <Text style={styles.title}>得点・ファウルを直す</Text>
             {!choosePeriod && <Text style={styles.periodFixed}>{periodLabel(period)}</Text>}
