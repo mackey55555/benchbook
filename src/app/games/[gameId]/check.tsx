@@ -18,7 +18,7 @@ import {
 } from '@/domain/rules';
 import type { Side } from '@/domain/types';
 import { Button } from '@/ui/components';
-import { z } from '@/ui/device';
+import { isTablet, z } from '@/ui/device';
 import { buildRunningScoreHtml } from '@/output/runningScoreHtml';
 import { EventLogSheet } from '@/ui/EventLogSheet';
 import { QuickFixSheet } from '@/ui/QuickFixSheet';
@@ -127,7 +127,7 @@ export default function CheckScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <SafeAreaView style={[styles.screen, isTablet && styles.tabletTop]}>
       <Text style={styles.title}>{periodLabel(period)} 終了　オフィシャルの記録と照合してください</Text>
       {practice && (
         <Text style={styles.practice}>
@@ -173,6 +173,8 @@ export default function CheckScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
+  // iPadは横向きでも時刻や電池の表示が出るので、その分を空ける（src/ui/device.ts 参照）
+  tabletTop: { paddingTop: 22 },
   title: { textAlign: 'center', fontSize: z(16), fontWeight: '700', color: colors.text, paddingVertical: 8 },
   practice: {
     textAlign: 'center',

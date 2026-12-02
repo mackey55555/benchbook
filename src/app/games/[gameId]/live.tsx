@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useKeepAwake } from 'expo-keep-awake';
+import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -39,7 +40,7 @@ import {
   type Side,
 } from '@/domain/types';
 import { Button, Chip, Row } from '@/ui/components';
-import { z } from '@/ui/device';
+import { landscapeTopInset, z } from '@/ui/device';
 import { DEFAULT_FT, EventLogSheet } from '@/ui/EventLogSheet';
 import { FoulBoard } from '@/ui/FoulBoard';
 import { GameClock } from '@/ui/GameClock';
@@ -619,7 +620,9 @@ export default function LiveScreen() {
 
   return (
     <View style={styles.screen}>
-      <View style={[styles.top, pad, { paddingTop: insets.top }]}>
+      {/* iPadは横向きでも時刻や電池の表示が出る。濃紺の帯の上なので、白い文字にする */}
+      <StatusBar style="light" />
+      <View style={[styles.top, pad, { paddingTop: landscapeTopInset(insets.top) }]}>
         <View style={[styles.sideBar, { backgroundColor: colors.teamAOnInk }]} />
         {/* チーム名のタップでも「チーム」を選べる（背番号と同じ感覚で、チームのTOV・リバウンドを付ける） */}
         <Text
