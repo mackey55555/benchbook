@@ -84,7 +84,7 @@ export async function purchase(userId: string, id: string): Promise<void> {
   }
 }
 
-/** 同じ Apple ID で前に買った契約を、このアカウントに戻す */
+/** 同じ Apple Account で前に買った契約を、このアカウントに戻す */
 export async function restore(userId: string): Promise<void> {
   const Purchases = await ready(userId);
   await Purchases.restorePurchases();

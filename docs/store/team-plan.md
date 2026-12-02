@@ -14,7 +14,7 @@ App Store Connect に入れる内容をまとめる。いまの掲載内容は [
 
 商品10個それぞれに、同じ内容を入れる。
 
-- **スクリーンショット**：契約の画面（設定 → チームプラン → 料金を見て契約する）を iPhone で撮ったもの。10個とも同じ画像でよい。
+- **スクリーンショット**：[images/review-plan.png](images/review-plan.png)（契約の画面を iPhone で撮ったもの）。10個とも同じ画像でよい。
 - **審査メモ**（英語）：
 
 ```
@@ -32,10 +32,10 @@ N は商品のチーム数に合わせる（1〜5）。
 ```
 The app still works fully offline with no account. To try the basic flow: tap "新規試合" (New game) on the home screen, add a few jersey numbers for each team, then tap "試合開始" (Start). The live input screen is landscape-only by design.
 
-New in this version: an optional Team Plan (auto-renewable subscription).
+New in this version: an optional Team Plan (auto-renewable subscription), and iPad support (same screens as iPhone; the app runs full screen and does not support Split View).
 
 SIGN-IN
-Sign-in is only needed for the Team Plan. It uses Sign in with Apple or Google, so no demo account is required; please sign in with any Apple ID. Path: Settings tab (設定) > チームプラン.
+Sign-in is only needed for the Team Plan. It uses Sign in with Apple or Google, so no demo account is required; please sign in with any Apple Account. Path: Settings tab (設定) > チームプラン.
 
 SUBSCRIPTION
 After signing in, enter a team name under "チームを作る" and tap "作る". Then tap "料金を見て契約する" to open the purchase screen. Choose the number of teams (1-5) and monthly or yearly. The same screen has "購入を復元" (Restore purchases), "契約の管理・解約" (Manage subscription), "利用規約" (Terms of Use) and "プライバシーポリシー" (Privacy Policy).
@@ -45,6 +45,15 @@ A subscribed team is shared by all of its members: games recorded by anyone are 
 
 ACCOUNT DELETION
 Settings (設定) > チームプラン > "アカウントを削除" at the bottom. This deletes the account and its teams from our server and revokes the Sign in with Apple token.
+```
+
+## このバージョンの新機能（1.1.0）
+
+```
+・チームプラン（任意・有料）を追加しました。メンバー全員で、同じ記録と成績を見られます
+・iPadに対応しました
+・出場登録が20名までになりました。試合中の画面では、コートの選手が大きく、ベンチの選手が小さく並びます
+・ログから、付け忘れた記録の追加と、残り時間の修正ができるようになりました
 ```
 
 ## 掲載文の変更
@@ -58,7 +67,7 @@ Settings (設定) > チームプラン > "アカウントを削除" at the botto
 料金を払うのはチームの運営者だけで、メンバーは何人でも無料で参加できます。
 ・1チーム：月額980円／年額9,800円（2〜5チームの契約もあります）
 ・契約は自動で更新されます。更新日の24時間前までに解約しなければ、同じ期間で更新されます。
-・解約は、iPhone の「設定」→ Apple Account →「サブスクリプション」から行えます。
+・解約は、端末の「設定」→ Apple Account →「サブスクリプション」から行えます。
 ・1台で記録して、試合ごとのスコアシートを共有する使い方は、これまでどおり無料です。
 
 利用規約：https://www.apple.com/legal/internet-services/itunes/dev/stdeula/

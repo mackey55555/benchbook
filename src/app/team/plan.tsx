@@ -123,7 +123,7 @@ export default function PlanScreen() {
         if (already) showDialog('契約は、すでにこのアカウントに入っています', '復元するものはありませんでした。');
         else showDialog('契約を復元しました');
       }
-      else showDialog('復元できる契約がありません', 'この Apple ID で買った、有効な契約が見つかりませんでした。');
+      else showDialog('復元できる契約がありません', 'この Apple Account で買った、有効な契約が見つかりませんでした。');
     });
 
   return (
@@ -201,7 +201,7 @@ export default function PlanScreen() {
 
           <Text style={styles.note}>
             契約は自動で更新されます。更新日の24時間前までに解約しなければ、同じ期間・同じ料金で更新されます。料金は Apple
-            ID に請求されます。解約は、下の「契約の管理・解約」から行えます。
+            Account に請求されます。解約は、下の「契約の管理・解約」から行えます。
           </Text>
 
           <View style={styles.links}>
