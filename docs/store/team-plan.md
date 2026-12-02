@@ -35,7 +35,7 @@ The app still works fully offline with no account. To try the basic flow: tap "�
 New in this version: an optional Team Plan (auto-renewable subscription), and iPad support (same screens as iPhone; the app runs full screen and does not support Split View).
 
 SIGN-IN
-Sign-in is only needed for the Team Plan. It uses Sign in with Apple or Google, so no demo account is required; please sign in with any Apple ID. Path: Settings tab (設定) > チームプラン.
+Sign-in is only needed for the Team Plan. It uses Sign in with Apple or Google, so no demo account is required; please sign in with any Apple Account. Path: Settings tab (設定) > チームプラン.
 
 SUBSCRIPTION
 After signing in, enter a team name under "チームを作る" and tap "作る". Then tap "料金を見て契約する" to open the purchase screen. Choose the number of teams (1-5) and monthly or yearly. The same screen has "購入を復元" (Restore purchases), "契約の管理・解約" (Manage subscription), "利用規約" (Terms of Use) and "プライバシーポリシー" (Privacy Policy).
