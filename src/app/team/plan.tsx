@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, AppState, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import {
   MAX_TIER,
   PurchaseCanceled,
   loadProducts,
+  loadStoreStatus,
   openManage,
   productId,
   purchase,
@@ -13,8 +14,9 @@ import {
   restore,
   type Period,
   type PlanProduct,
+  type StoreStatus,
 } from '@/billing/purchases';
-import { awaitSubscription, errorMessage, isSubscribed, useTeamState } from '@/sync/session';
+import { awaitSubscription, errorMessage, isSubscribed, syncNow, useTeamState } from '@/sync/session';
 import { Button, Card, SectionTitle, Segmented } from '@/ui/components';
 import { showDialog } from '@/ui/dialog';
 import { Text } from '@/ui/Text';
@@ -29,10 +31,15 @@ const PERIODS: { value: Period; title: string; unit: string }[] = [
   { value: 'yearly', title: '年払い', unit: '年' },
 ];
 
-const formatDate = (ms: number) => {
+/** 期限の表示。1日以内に切れるときは、時刻まで出す */
+const formatDate = (ms: number, now: number) => {
   const d = new Date(ms);
-  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+  const date = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+  if (ms - now > 24 * 60 * 60 * 1000) return date;
+  return `${date} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
+
+const PERIOD_LABEL: Record<Period, string> = { monthly: '月払い', yearly: '年払い' };
 
 type Products = Map<string, PlanProduct> | 'loading' | 'error';
 
@@ -53,7 +60,8 @@ const SAMPLE: Products = new Map(
 /** チームプランの契約（購入・変更・復元・解約への入口）。運営者が使う */
 export default function PlanScreen() {
   const team = useTeamState();
-  const [now] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  const [store, setStore] = useState<StoreStatus | null>(null);
   const sub = team.subscription;
   const subscribed = isSubscribed(sub, now);
   const owned = team.spaces.filter((s) => s.role === 'owner' && !s.complimentary).length;
@@ -77,6 +85,30 @@ export default function PlanScreen() {
     };
   }, [userId]);
 
+  // ストアとサーバーの状態を読み直す。解約や変更は App Store の画面で行うので、戻ってきたときにも読み直す
+  const [reload, setReload] = useState(0);
+  const refresh = useCallback(() => setReload((n) => n + 1), []);
+
+  useEffect(() => {
+    if (!userId) return;
+    let alive = true;
+    void Promise.allSettled([purchaseEnabled ? loadStoreStatus(userId) : null, syncNow()]).then(([status]) => {
+      if (!alive) return;
+      if (status.status === 'fulfilled') setStore(status.value);
+      setNow(Date.now());
+    });
+    return () => {
+      alive = false;
+    };
+  }, [userId, reload]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') refresh();
+    });
+    return () => sub.remove();
+  }, [refresh]);
+
   if (!userId) {
     return (
       <View style={styles.container}>
@@ -92,18 +124,24 @@ export default function PlanScreen() {
     } catch (e) {
       if (!(e instanceof PurchaseCanceled)) showDialog('うまくいきませんでした', errorMessage(e));
     } finally {
+      refresh();
       setBusy(false);
     }
   };
 
   const selected = productId(tier, period);
-  const same = subscribed && sub?.productId === selected;
+  // 解約済み（期限までは使える）。同じプランを買い直すと、契約が続く
+  const canceled = subscribed && store !== null && !store.willRenew;
+  const same = subscribed && sub?.productId === selected && !canceled;
+  const expiresAt = store?.expiresAt ?? sub?.expiresAt ?? 0;
 
   const buy = () =>
     run(async () => {
       await purchase(userId, selected);
       if (await awaitSubscription(selected)) {
-        if (subscribed) {
+        if (canceled && sub?.productId === selected) {
+          showDialog('契約を再開しました', '次の更新日から、自動で更新されます。');
+        } else if (subscribed) {
           showDialog('契約を変更しました', `${tier}チームまで使えます。どのチームで使うかは、各チームの画面で入れ替えられます。`);
         } else {
           showDialog('契約しました', '運営しているチームに、契約の枠を割り当てました。割り当ては、各チームの画面で入れ替えられます。');
@@ -131,8 +169,26 @@ export default function PlanScreen() {
       <Card>
         {subscribed && sub ? (
           <>
-            <Text style={styles.lead}>契約中：{sub.tier}チーム</Text>
-            <Text style={styles.body}>{formatDate(sub.expiresAt)} に更新されます（解約済みの場合は、この日まで使えます）。</Text>
+            <View style={styles.statusRow}>
+              <Text style={styles.lead}>
+                {sub.tier}チーム{current ? `・${PERIOD_LABEL[current[2] as Period]}` : ''}
+              </Text>
+              <View style={[styles.badge, canceled && styles.badgeCanceled]}>
+                <Text style={[styles.badgeText, canceled && styles.badgeTextCanceled]}>{canceled ? '解約済み' : '契約中'}</Text>
+              </View>
+            </View>
+            {canceled ? (
+              <Text style={styles.body}>
+                {formatDate(expiresAt, now)} まで使えます。そのあとは更新されません。
+                続けるときは、下の「契約を再開する」を押してください。
+              </Text>
+            ) : store ? (
+              <Text style={styles.body}>次の更新日：{formatDate(expiresAt, now)}（自動で更新されます）</Text>
+            ) : (
+              <Text style={styles.body}>
+                {formatDate(expiresAt, now)} に更新されます（解約済みの場合は、この日まで使えます）。
+              </Text>
+            )}
           </>
         ) : (
           <>
@@ -191,7 +247,7 @@ export default function PlanScreen() {
           )}
 
           <Button
-            title={same ? 'このプランで契約中です' : subscribed ? 'このプランに変更する' : '契約する'}
+            title={same ? 'このプランで契約中です' : canceled && sub?.productId === selected ? '契約を再開する' : subscribed ? 'このプランに変更する' : '契約する'}
             variant="accent"
             disabled={busy || preview || same || typeof products === 'string' || !products.has(selected)}
             onPress={buy}
@@ -228,6 +284,11 @@ export default function PlanScreen() {
 const styles = StyleSheet.create({
   container: { ...page, padding: 16, gap: 12, paddingBottom: 40 },
   lead: { fontSize: 17, fontWeight: '800', color: colors.text },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
+  badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.sm, backgroundColor: colors.primary },
+  badgeCanceled: { backgroundColor: colors.accentBg },
+  badgeText: { fontSize: 12, fontWeight: '800', color: '#fff' },
+  badgeTextCanceled: { color: colors.accentInk },
   body: { fontSize: 14, lineHeight: 21, color: colors.text },
   note: { fontSize: 13, lineHeight: 19, color: colors.sub },
   loading: { marginVertical: 24 },
