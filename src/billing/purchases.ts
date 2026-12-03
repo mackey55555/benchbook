@@ -2,6 +2,10 @@ import { Platform } from 'react-native';
 
 import { teamEnabled } from '@/sync/client';
 
+import { pickStoreStatus, type StoreStatus } from './storeStatus';
+
+export type { StoreStatus };
+
 /**
  * チームプランの購入（App Store のサブスクリプション）。RevenueCat の SDK を通して買う。
  *
@@ -94,4 +98,15 @@ export async function restore(userId: string): Promise<void> {
 export async function openManage(userId: string): Promise<void> {
   const Purchases = await ready(userId);
   await Purchases.showManageSubscriptions();
+}
+
+/**
+ * いま有効な契約の状態を、ストアから読み直す。有効な契約がなければ null。
+ * 契約が使えるかどうかの判定には使わない（それはサーバーの subscriptions で決める）。
+ */
+export async function loadStoreStatus(userId: string): Promise<StoreStatus | null> {
+  const Purchases = await ready(userId);
+  await Purchases.invalidateCustomerInfoCache();
+  const info = await Purchases.getCustomerInfo();
+  return pickStoreStatus(Object.values(info.subscriptionsByProductIdentifier ?? {}));
 }
