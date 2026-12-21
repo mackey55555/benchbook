@@ -20,6 +20,8 @@ export const colors = {
   /** 濃紺の面の上に置く補助の文字・面 */
   onInkSub: '#c9d1e6',
   inkSoft: '#2b3757',
+  /** 処理中に画面全体へかぶせる、白い半透明の面 */
+  scrim: 'rgba(242,244,248,0.85)',
   onInkAccent: '#ffd9c2',
   onInkMute: '#8e9ab8',
   /** グレーの面に載せる文字 */
