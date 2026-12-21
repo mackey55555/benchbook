@@ -294,11 +294,9 @@ export default function PlanScreen() {
       </ScrollView>
       {waiting !== null && (
         <View style={styles.waiting} accessibilityRole="progressbar" accessibilityLabel={waiting}>
-          <View style={styles.waitingCard}>
-            <ActivityIndicator size="large" color={colors.primary} />
-            <Text style={styles.waitingText}>{waiting}</Text>
-            <Text style={styles.note}>このままお待ちください</Text>
-          </View>
+          <ActivityIndicator size="large" color={colors.primary} />
+          <Text style={styles.waitingText}>{waiting}</Text>
+          <Text style={styles.note}>このままお待ちください</Text>
         </View>
       )}
     </View>
@@ -311,18 +309,8 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.scrim,
-  },
-  // 下の文字と重なって読みにくくならないよう、案内は白い札に載せる
-  waitingCard: {
-    alignItems: 'center',
     gap: 12,
-    paddingVertical: 28,
-    paddingHorizontal: 32,
-    borderRadius: radius.lg,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.line,
+    backgroundColor: colors.scrim,
   },
   waitingText: { fontSize: 16, fontWeight: '800', color: colors.text },
   container: { ...page, padding: 16, gap: 12, paddingBottom: 40 },
