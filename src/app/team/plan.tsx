@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import {
@@ -38,6 +38,9 @@ const formatDate = (ms: number, now: number) => {
   if (ms - now > 24 * 60 * 60 * 1000) return date;
   return `${date} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
+
+/** 操作のあと、状態を読み直すまでの間隔 */
+const RECHECK_MS = [3000, 8000, 15000];
 
 const PERIOD_LABEL: Record<Period, string> = { monthly: '月払い', yearly: '年払い' };
 
@@ -89,7 +92,14 @@ export default function PlanScreen() {
 
   // ストアとサーバーの状態を読み直す。解約や変更は App Store の画面で行うので、戻ってきたときにも読み直す
   const [reload, setReload] = useState(0);
-  const refresh = useCallback(() => setReload((n) => n + 1), []);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  // 解約や変更がストアからこちらに伝わるまで数秒かかるので、すぐに1回読み、少し間をおいて読み直す
+  const refresh = useCallback(() => {
+    timers.current.forEach(clearTimeout);
+    setReload((n) => n + 1);
+    timers.current = RECHECK_MS.map((ms) => setTimeout(() => setReload((n) => n + 1), ms));
+  }, []);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
   useEffect(() => {
     if (!userId) return;
@@ -184,8 +194,7 @@ export default function PlanScreen() {
               </View>
               {canceled ? (
                 <Text style={styles.body}>
-                  {formatDate(expiresAt, now)} まで使えます。そのあとは更新されません。
-                  続けるときは、下の「契約を再開する」を押してください。
+                  {formatDate(expiresAt, now)} まで使えます。そのあとは更新されません。続けるときは、下の「契約を再開する」を押してください。
                 </Text>
               ) : store ? (
                 <Text style={styles.body}>次の更新日：{formatDate(expiresAt, now)}（自動で更新されます）</Text>
