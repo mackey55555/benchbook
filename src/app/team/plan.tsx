@@ -71,6 +71,8 @@ export default function PlanScreen() {
   const [period, setPeriod] = useState<Period>(() => (current ? (current[2] as Period) : 'yearly'));
   const [products, setProducts] = useState<Products>(preview ? SAMPLE : 'loading');
   const [busy, setBusy] = useState(false);
+  /** 処理中に画面全体へ出す案内。購入・復元のあいだ、結果が出るまで操作を止める */
+  const [waiting, setWaiting] = useState<string | null>(null);
 
   const userId = team.userId;
   useEffect(() => {
@@ -117,8 +119,9 @@ export default function PlanScreen() {
     );
   }
 
-  const run = async (action: () => Promise<void>) => {
+  const run = async (action: () => Promise<void>, message: string | null = null) => {
     setBusy(true);
+    setWaiting(message);
     try {
       await action();
     } catch (e) {
@@ -126,6 +129,7 @@ export default function PlanScreen() {
     } finally {
       refresh();
       setBusy(false);
+      setWaiting(null);
     }
   };
 
@@ -151,7 +155,7 @@ export default function PlanScreen() {
       } else {
         showDialog('反映を待っています', '購入は完了しています。反映に少し時間がかかっています。しばらくしてから、この画面を開き直してください。');
       }
-    });
+    }, '購入を確認しています…');
 
   const restorePurchase = () =>
     run(async () => {
@@ -162,126 +166,144 @@ export default function PlanScreen() {
         else showDialog('契約を復元しました');
       }
       else showDialog('復元できる契約がありません', 'この Apple Account で買った、有効な契約が見つかりませんでした。');
-    });
+    }, '契約を確認しています…');
 
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.container}>
-      <Card>
-        {subscribed && sub ? (
-          <>
-            <View style={styles.statusRow}>
-              <Text style={styles.lead}>
-                {sub.tier}チーム{current ? `・${PERIOD_LABEL[current[2] as Period]}` : ''}
-              </Text>
-              <View style={[styles.badge, canceled && styles.badgeCanceled]}>
-                <Text style={[styles.badgeText, canceled && styles.badgeTextCanceled]}>{canceled ? '解約済み' : '契約中'}</Text>
+    <View style={styles.screen}>
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.container}>
+        <Card>
+          {subscribed && sub ? (
+            <>
+              <View style={styles.statusRow}>
+                <Text style={styles.lead}>
+                  {sub.tier}チーム{current ? `・${PERIOD_LABEL[current[2] as Period]}` : ''}
+                </Text>
+                <View style={[styles.badge, canceled && styles.badgeCanceled]}>
+                  <Text style={[styles.badgeText, canceled && styles.badgeTextCanceled]}>{canceled ? '解約済み' : '契約中'}</Text>
+                </View>
               </View>
-            </View>
-            {canceled ? (
+              {canceled ? (
+                <Text style={styles.body}>
+                  {formatDate(expiresAt, now)} まで使えます。そのあとは更新されません。
+                  続けるときは、下の「契約を再開する」を押してください。
+                </Text>
+              ) : store ? (
+                <Text style={styles.body}>次の更新日：{formatDate(expiresAt, now)}（自動で更新されます）</Text>
+              ) : (
+                <Text style={styles.body}>
+                  {formatDate(expiresAt, now)} に更新されます（解約済みの場合は、この日まで使えます）。
+                </Text>
+              )}
+            </>
+          ) : (
+            <>
+              <Text style={styles.lead}>チームプラン</Text>
               <Text style={styles.body}>
-                {formatDate(expiresAt, now)} まで使えます。そのあとは更新されません。
-                続けるときは、下の「契約を再開する」を押してください。
+                契約すると、運営しているチームをメンバー全員で使えます。メンバーは何人でも、料金は変わりません。払うのは運営者だけです。
               </Text>
-            ) : store ? (
-              <Text style={styles.body}>次の更新日：{formatDate(expiresAt, now)}（自動で更新されます）</Text>
-            ) : (
-              <Text style={styles.body}>
-                {formatDate(expiresAt, now)} に更新されます（解約済みの場合は、この日まで使えます）。
-              </Text>
-            )}
-          </>
+            </>
+          )}
+        </Card>
+
+        {!purchaseEnabled && !preview ? (
+          <Card>
+            <Text style={styles.body}>契約の手続きは、iPhone のアプリで行ってください。</Text>
+          </Card>
         ) : (
           <>
-            <Text style={styles.lead}>チームプラン</Text>
-            <Text style={styles.body}>
-              契約すると、運営しているチームをメンバー全員で使えます。メンバーは何人でも、料金は変わりません。払うのは運営者だけです。
+            <SectionTitle>チーム数</SectionTitle>
+            <Card>
+              <Segmented options={TIERS} value={tier} onChange={setTier} />
+              <Text style={styles.note}>
+                契約したチーム数まで、運営しているチームを使えます。いま運営しているのは {owned} チームです。
+              </Text>
+            </Card>
+
+            <SectionTitle>支払い</SectionTitle>
+            {products === 'loading' ? (
+              <ActivityIndicator style={styles.loading} />
+            ) : products === 'error' ? (
+              <Card>
+                <Text style={styles.body}>料金を読み込めませんでした。通信の状況を確かめて、この画面を開き直してください。</Text>
+              </Card>
+            ) : (
+              PERIODS.map((p) => {
+                const product = products.get(productId(tier, p.value));
+                const active = period === p.value;
+                return (
+                  <Pressable
+                    key={p.value}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: active, disabled: !product }}
+                    disabled={!product}
+                    onPress={() => setPeriod(p.value)}
+                    style={[styles.option, active && styles.optionActive]}
+                  >
+                    <Ionicons
+                      name={active ? 'radio-button-on' : 'radio-button-off'}
+                      size={24}
+                      color={active ? colors.primary : colors.sub}
+                    />
+                    <Text style={styles.optionTitle}>{p.title}</Text>
+                    <Text style={styles.optionPrice}>{product ? `${product.price} / ${p.unit}` : '準備中'}</Text>
+                  </Pressable>
+                );
+              })
+            )}
+
+            <Button
+              title={same ? 'このプランで契約中です' : canceled && sub?.productId === selected ? '契約を再開する' : subscribed ? 'このプランに変更する' : '契約する'}
+              variant="accent"
+              disabled={busy || preview || same || typeof products === 'string' || !products.has(selected)}
+              onPress={buy}
+            />
+
+            {preview && <Text style={styles.note}>見本の表示です（開発用）。料金は仮のもので、この端末では契約できません。</Text>}
+
+            <Text style={styles.note}>
+              契約は自動で更新されます。更新日の24時間前までに解約しなければ、同じ期間・同じ料金で更新されます。料金は Apple
+              Account に請求されます。解約は、下の「契約の管理・解約」から行えます。
             </Text>
+
+            <View style={styles.links}>
+              <Button title="購入を復元" variant="ghost" small disabled={busy} onPress={restorePurchase} />
+              <Button
+                title="契約の管理・解約"
+                variant="ghost"
+                small
+                disabled={busy}
+                onPress={() => void run(() => openManage(userId))}
+              />
+            </View>
           </>
         )}
-      </Card>
 
-      {!purchaseEnabled && !preview ? (
-        <Card>
-          <Text style={styles.body}>契約の手続きは、iPhone のアプリで行ってください。</Text>
-        </Card>
-      ) : (
-        <>
-          <SectionTitle>チーム数</SectionTitle>
-          <Card>
-            <Segmented options={TIERS} value={tier} onChange={setTier} />
-            <Text style={styles.note}>
-              契約したチーム数まで、運営しているチームを使えます。いま運営しているのは {owned} チームです。
-            </Text>
-          </Card>
-
-          <SectionTitle>支払い</SectionTitle>
-          {products === 'loading' ? (
-            <ActivityIndicator style={styles.loading} />
-          ) : products === 'error' ? (
-            <Card>
-              <Text style={styles.body}>料金を読み込めませんでした。通信の状況を確かめて、この画面を開き直してください。</Text>
-            </Card>
-          ) : (
-            PERIODS.map((p) => {
-              const product = products.get(productId(tier, p.value));
-              const active = period === p.value;
-              return (
-                <Pressable
-                  key={p.value}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: active, disabled: !product }}
-                  disabled={!product}
-                  onPress={() => setPeriod(p.value)}
-                  style={[styles.option, active && styles.optionActive]}
-                >
-                  <Ionicons
-                    name={active ? 'radio-button-on' : 'radio-button-off'}
-                    size={24}
-                    color={active ? colors.primary : colors.sub}
-                  />
-                  <Text style={styles.optionTitle}>{p.title}</Text>
-                  <Text style={styles.optionPrice}>{product ? `${product.price} / ${p.unit}` : '準備中'}</Text>
-                </Pressable>
-              );
-            })
-          )}
-
-          <Button
-            title={same ? 'このプランで契約中です' : canceled && sub?.productId === selected ? '契約を再開する' : subscribed ? 'このプランに変更する' : '契約する'}
-            variant="accent"
-            disabled={busy || preview || same || typeof products === 'string' || !products.has(selected)}
-            onPress={buy}
-          />
-
-          {preview && <Text style={styles.note}>見本の表示です（開発用）。料金は仮のもので、この端末では契約できません。</Text>}
-
-          <Text style={styles.note}>
-            契約は自動で更新されます。更新日の24時間前までに解約しなければ、同じ期間・同じ料金で更新されます。料金は Apple
-            Account に請求されます。解約は、下の「契約の管理・解約」から行えます。
-          </Text>
-
-          <View style={styles.links}>
-            <Button title="購入を復元" variant="ghost" small disabled={busy} onPress={restorePurchase} />
-            <Button
-              title="契約の管理・解約"
-              variant="ghost"
-              small
-              disabled={busy}
-              onPress={() => void run(() => openManage(userId))}
-            />
-          </View>
-        </>
+        <View style={styles.links}>
+          <Button title="利用規約" variant="ghost" small onPress={() => void Linking.openURL(TERMS_URL)} />
+          <Button title="プライバシーポリシー" variant="ghost" small onPress={() => void Linking.openURL(PRIVACY_URL)} />
+        </View>
+      </ScrollView>
+      {waiting !== null && (
+        <View style={styles.waiting} accessibilityRole="progressbar" accessibilityLabel={waiting}>
+          <ActivityIndicator size="large" color={colors.primary} />
+          <Text style={styles.waitingText}>{waiting}</Text>
+          <Text style={styles.note}>このままお待ちください</Text>
+        </View>
       )}
-
-      <View style={styles.links}>
-        <Button title="利用規約" variant="ghost" small onPress={() => void Linking.openURL(TERMS_URL)} />
-        <Button title="プライバシーポリシー" variant="ghost" small onPress={() => void Linking.openURL(PRIVACY_URL)} />
-      </View>
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  waiting: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    backgroundColor: colors.scrim,
+  },
+  waitingText: { fontSize: 16, fontWeight: '800', color: colors.text },
   container: { ...page, padding: 16, gap: 12, paddingBottom: 40 },
   lead: { fontSize: 17, fontWeight: '800', color: colors.text },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
