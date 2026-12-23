@@ -10,6 +10,24 @@ export const isTablet: boolean =
     : Math.min(Dimensions.get('screen').width, Dimensions.get('screen').height) >= 600;
 
 /**
+ * 折りたたみのiPhone（iPhone Duo）らしい画面かどうか。
+ * 外側の画面（466×678）も、開いた内側の画面（951×669）も、縦横の比が1.45前後になる。
+ * ふつうのiPhoneは1.77以上なので、比が小さいiPhoneを折りたたみとみなす（端末名を調べる部品を足さずに済ませるため）。
+ */
+export const looksFoldable = (width: number, height: number): boolean =>
+  Math.max(width, height) / Math.min(width, height) < 1.6;
+
+const screen = Dimensions.get('screen');
+export const isFoldable: boolean =
+  Platform.OS === 'ios' && !Platform.isPad && looksFoldable(screen.width, screen.height);
+
+/**
+ * 縦に読む画面を、縦横どちらの向きでも使えるようにするかどうか。
+ * 折りたたみのiPhoneは、縦向きに固定すると、開いたときに中央へ細長く表示されて両脇が黒く余る。
+ */
+export const freeRotation: boolean = isTablet || isFoldable;
+
+/**
  * 横向きの入力画面（試合中・照合）で、文字と固定の高さに掛ける倍率。
  * ボタンは画面に合わせて広がるが、文字はそのままだとiPadでは小さく見えるので、合わせて大きくする。
  */
