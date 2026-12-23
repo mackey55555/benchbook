@@ -33,6 +33,18 @@ export const freeRotation: boolean = isTablet || isFoldable;
  */
 const TABLET_SCALE = 1.35;
 
+/**
+ * 横に2つ並べられる広さがあるか（開いた iPhone Duo、横向きの iPad など）。
+ * 開閉や回転で変わるので、端末の種類ではなく、いまの画面の広さで決める。
+ * 横向きのふつうのiPhoneは、幅が900を超えても高さが足りないので含めない。
+ */
+export const isRoomy = (width: number, height: number): boolean => width >= 900 && height >= 600;
+
+export function useRoomy(): boolean {
+  const { width, height } = useWindowDimensions();
+  return isRoomy(width, height);
+}
+
 /** iPadのときだけ大きくした寸法を返す。iPhoneではそのまま */
 export const z = (n: number): number => (isTablet ? Math.round(n * TABLET_SCALE) : n);
 

@@ -38,8 +38,17 @@ function badgeOf({ game, score }: GameSummary) {
 }
 
 /** 試合一覧の1行。タップで開き、長押しで削除などのメニューを出す */
-export function GameRow(props: { row: GameSummary; onChanged: () => void }) {
-  const { row, onChanged } = props;
+export function GameRow(props: {
+  row: GameSummary;
+  onChanged: () => void;
+  /** 省くと、試合の状態に合った画面を開く */
+  onPress?: () => void;
+  /** 詳細を右に並べて出している行 */
+  selected?: boolean;
+  /** 幅の狭い一覧に出すとき。チーム名が切れないよう、2行に分ける */
+  narrow?: boolean;
+}) {
+  const { row, onChanged, onPress, selected, narrow = false } = props;
   const { game, score } = row;
   const openGame = useOpenGame();
   const b = badgeOf(row);
@@ -81,9 +90,10 @@ export function GameRow(props: { row: GameSummary; onChanged: () => void }) {
     <Pressable
       accessibilityRole="button"
       accessibilityHint="長押しで、チームに送る・削除などのメニュー"
-      onPress={() => openGame(game)}
+      accessibilityState={selected === undefined ? undefined : { selected }}
+      onPress={onPress ?? (() => openGame(game))}
       onLongPress={menu}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.row, selected && styles.selected, pressed && styles.pressed]}
     >
       <View style={[styles.badge, { backgroundColor: b.bg }]}>
         <Text style={[styles.badgeText, { color: b.fg }]}>{b.label}</Text>
@@ -93,9 +103,20 @@ export function GameRow(props: { row: GameSummary; onChanged: () => void }) {
           {game.date}
           {game.leagueName ? `・${game.leagueName}` : ''}
         </Text>
-        <Text style={styles.teams} numberOfLines={1}>
-          {game.teamAName || 'A'} vs {game.teamBName || 'B'}
-        </Text>
+        {narrow ? (
+          <>
+            <Text style={styles.teams} numberOfLines={1}>
+              {game.teamAName || 'A'}
+            </Text>
+            <Text style={styles.teams} numberOfLines={1}>
+              vs {game.teamBName || 'B'}
+            </Text>
+          </>
+        ) : (
+          <Text style={styles.teams} numberOfLines={1}>
+            {game.teamAName || 'A'} vs {game.teamBName || 'B'}
+          </Text>
+        )}
       </View>
       {game.status === 'prep' ? (
         <Ionicons name="chevron-forward" size={20} color={colors.sub} />
@@ -117,10 +138,13 @@ const styles = StyleSheet.create({
     gap: 12,
     backgroundColor: colors.card,
     borderRadius: radius.lg,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
     minHeight: 68,
+    borderWidth: 2,
+    borderColor: colors.card,
   },
+  selected: { borderColor: colors.primary },
   badge: { width: 52, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontSize: 13, fontWeight: '800' },
   date: { fontSize: 12, color: colors.sub },

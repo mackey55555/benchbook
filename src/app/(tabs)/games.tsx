@@ -13,6 +13,8 @@ import {
   type GameResult,
 } from '@/domain/analysis';
 import { Button, Chip, Row, styles as ui } from '@/ui/components';
+import { useRoomy } from '@/ui/device';
+import { GameDetail, type GameDetailTab } from '@/ui/GameDetail';
 import { GameRow } from '@/ui/GameRow';
 import { Text } from '@/ui/Text';
 import { colors, page } from '@/ui/theme';
@@ -39,6 +41,13 @@ export default function GamesScreen() {
   const all = useMemo(() => listGames(db), [version]);
   const matched = useMemo(() => filterGames(all, filter, todayString()), [all, filter]);
   const shown = matched.slice(0, limit);
+
+  // 広い画面では、一覧の右に詳細を並べる。選んでいなければ、いちばん新しい終わった試合を出す
+  const roomy = useRoomy();
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const [detailTab, setDetailTab] = useState<GameDetailTab>('running');
+  const finished = matched.filter((row) => row.game.status === 'finished');
+  const detailId = roomy ? ((finished.find((row) => row.game.id === pickedId) ?? finished[0])?.game.id ?? null) : null;
   const filtered = filter.range !== 'all' || filter.result !== 'all' || filter.query.trim() !== '';
 
   // 条件を変えたら、表示件数は最初の1ページに戻す
@@ -61,13 +70,13 @@ export default function GamesScreen() {
         returnKeyType="search"
         style={ui.input}
       />
-      <Row>
+      <Row style={styles.wrap}>
         <Text style={styles.label}>期間</Text>
         {RANGES.map((r) => (
           <Chip key={r} label={DATE_RANGE_LABELS[r]} active={filter.range === r} onPress={() => change({ range: r })} />
         ))}
       </Row>
-      <Row>
+      <Row style={styles.wrap}>
         <Text style={styles.label}>勝敗</Text>
         {RESULTS.map((r) => (
           <Chip key={r.value} label={r.label} active={filter.result === r.value} onPress={() => change({ result: r.value })} />
@@ -82,11 +91,25 @@ export default function GamesScreen() {
     </View>
   );
 
-  return (
+  const list = (
     <FlatList
       data={shown}
       keyExtractor={(row) => row.game.id}
-      renderItem={({ item }) => <GameRow row={item} onChanged={refresh} />}
+      extraData={detailId}
+      renderItem={({ item }) =>
+        // 準備中・試合中の試合は、並べずにその画面を開く
+        roomy && item.game.status === 'finished' ? (
+          <GameRow
+            row={item}
+            onChanged={refresh}
+            narrow
+            selected={item.game.id === detailId}
+            onPress={() => setPickedId(item.game.id)}
+          />
+        ) : (
+          <GameRow row={item} onChanged={refresh} narrow={roomy} />
+        )
+      }
       ListHeaderComponent={header}
       ListEmptyComponent={
         <Text style={styles.empty}>
@@ -105,13 +128,44 @@ export default function GamesScreen() {
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       contentInsetAdjustmentBehavior="never"
-      contentContainerStyle={[styles.container, { paddingTop: insets.top + 12 }]}
+      contentContainerStyle={[styles.container, roomy && styles.containerRoomy, { paddingTop: insets.top + 12 }]}
     />
+  );
+
+  if (!roomy) return list;
+  return (
+    <View style={styles.split}>
+      <View style={styles.listPane}>{list}</View>
+      <View style={[styles.detailPane, { paddingTop: insets.top }]}>
+        {detailId ? (
+          <GameDetail
+            key={detailId}
+            gameId={detailId}
+            embedded
+            initialTab={detailTab}
+            onTabChange={setDetailTab}
+            onChanged={refresh}
+            onClosed={() => {
+              setPickedId(null);
+              refresh();
+            }}
+          />
+        ) : (
+          <Text style={styles.placeholder}>終わった試合を選ぶと、ここにスコアシートが出ます</Text>
+        )}
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { ...page, padding: 20, gap: 10, paddingBottom: 32 },
+  containerRoomy: { paddingHorizontal: 14 },
+  split: { flex: 1, flexDirection: 'row' },
+  listPane: { width: '40%', maxWidth: 420 },
+  detailPane: { flex: 1, borderLeftWidth: 1, borderLeftColor: colors.line },
+  placeholder: { color: colors.sub, fontSize: 14, textAlign: 'center', marginTop: 120 },
+  wrap: { flexWrap: 'wrap' },
   head: { gap: 10 },
   title: { fontSize: 26, fontWeight: '800', color: colors.text },
   label: { width: 34, fontSize: 12, fontWeight: '700', color: colors.sub },

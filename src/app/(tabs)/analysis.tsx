@@ -27,7 +27,8 @@ import { HelpButton } from '@/ui/HelpButton';
 import { ShareSheet } from '@/ui/ShareSheet';
 import { StatTable } from '@/ui/StatTable';
 import { Text } from '@/ui/Text';
-import { colors, radius, page } from '@/ui/theme';
+import { ROOMY_PAGE_WIDTH, colors, radius, page } from '@/ui/theme';
+import { useRoomy } from '@/ui/device';
 import { paywallEnabled } from '@/sync/client';
 import { FREE_ANALYSIS_GAMES, useAnalysis, useAnalysisLimit } from '@/ui/useAnalysis';
 
@@ -65,6 +66,7 @@ type Axis = 'team' | 'players';
 /** 終了した試合を自チームの視点で集計して見せる。チームと選手の2軸 */
 export default function AnalysisScreen() {
   const insets = useSafeAreaInsets();
+  const roomy = useRoomy();
   const [axis, setAxis] = useState<Axis>('team');
   const [range, setRange] = useState<DateRange>('all');
   const [mode, setMode] = useState<StatMode>('avg');
@@ -110,31 +112,63 @@ export default function AnalysisScreen() {
 
   const shareName = `${analysis.teamName || 'benchbook'}_${axis === 'team' ? 'チーム成績' : '選手成績'}_${rangeLabel}`;
 
+  const axisSwitch = (
+    <Segmented
+      options={[
+        { value: 'team', label: 'チーム' },
+        { value: 'players', label: '選手' },
+      ]}
+      value={axis}
+      onChange={setAxis}
+      style={roomy ? styles.axisRoomy : undefined}
+    />
+  );
+  const rangeChips = !limit.limited && (
+    <Row>
+      <Text style={styles.label}>期間</Text>
+      {RANGES.map((r) => (
+        <Chip key={r} label={DATE_RANGE_LABELS[r]} active={range === r} onPress={() => setRange(r)} />
+      ))}
+    </Row>
+  );
+  const countText = (
+    <Text style={styles.count}>
+      {limit.limited ? `直近${analysis.games}試合の成績` : `${analysis.games}試合の成績`}
+    </Text>
+  );
+  const modeSwitch = (
+    <Segmented
+      options={axis === 'players' ? PLAYER_MODES : MODES}
+      value={axis === 'players' ? mode : teamMode}
+      onChange={setMode}
+      style={axis === 'players' ? styles.modesWide : styles.modes}
+    />
+  );
+
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="never"
-      contentContainerStyle={[styles.container, { paddingTop: insets.top + 12 }]}
+      contentContainerStyle={[styles.container, roomy && styles.containerRoomy, { paddingTop: insets.top + 12 }]}
     >
       <Row>
         <Text style={[styles.title, styles.flex]}>分析</Text>
+        {roomy && analysis.games > 0 && countText}
         <HelpButton topic="analysis" />
         {analysis.games > 0 && <Button title={exporting ? '出力中…' : '共有'} small variant="secondary" disabled={exporting} onPress={shareMenu} />}
       </Row>
-      <Segmented
-        options={[
-          { value: 'team', label: 'チーム' },
-          { value: 'players', label: '選手' },
-        ]}
-        value={axis}
-        onChange={setAxis}
-      />
-      {!limit.limited && (
+      {/* 広い画面では、切り替えを1段にまとめて、成績を少しでも上に出す */}
+      {roomy ? (
         <Row>
-          <Text style={styles.label}>期間</Text>
-          {RANGES.map((r) => (
-            <Chip key={r} label={DATE_RANGE_LABELS[r]} active={range === r} onPress={() => setRange(r)} />
-          ))}
+          {axisSwitch}
+          {rangeChips}
+          <View style={styles.flex} />
+          {analysis.games > 0 && modeSwitch}
         </Row>
+      ) : (
+        <>
+          {axisSwitch}
+          {rangeChips}
+        </>
       )}
 
       {analysis.games === 0 ? (
@@ -145,18 +179,13 @@ export default function AnalysisScreen() {
         </Text>
       ) : (
         <>
-          <Row>
-            <Text style={styles.count}>
-              {limit.limited ? `直近${analysis.games}試合の成績` : `${analysis.games}試合の成績`}
-            </Text>
-            <View style={styles.flex} />
-            <Segmented
-              options={axis === 'players' ? PLAYER_MODES : MODES}
-              value={axis === 'players' ? mode : teamMode}
-              onChange={setMode}
-              style={axis === 'players' ? styles.modesWide : styles.modes}
-            />
-          </Row>
+          {!roomy && (
+            <Row>
+              {countText}
+              <View style={styles.flex} />
+              {modeSwitch}
+            </Row>
+          )}
           {axis === 'team' ? (
             <TeamView key={range} analysis={analysis} mode={teamMode} />
           ) : (
@@ -199,6 +228,8 @@ export default function AnalysisScreen() {
 
 function TeamView({ analysis, mode }: { analysis: TeamAnalysis; mode: StatMode }) {
   const router = useRouter();
+  // 広い画面では、グラフを左、表を右に並べる
+  const roomy = useRoomy();
   const [metricKey, setMetricKey] = useState('pts');
   const [selectedGame, setSelectedGame] = useState<string | null>(null);
 
@@ -221,14 +252,8 @@ function TeamView({ analysis, mode }: { analysis: TeamAnalysis; mode: StatMode }
     </View>
   );
 
-  return (
+  const trendBlock = (
     <>
-      <View style={styles.tiles}>
-        {tile('戦績', `${analysis.wins}-${analysis.losses}`, analysis.draws > 0 ? `勝-敗・${analysis.draws}分` : '勝-敗')}
-        {tile('平均得点', one(avgFor), `失点 ${one(avgAgainst)}`)}
-        {tile('得失点差', `${diff > 0 ? '+' : ''}${one(diff)}`, '1試合あたり')}
-      </View>
-
       <SectionTitle>試合ごとの推移</SectionTitle>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chips}>
         <Row>
@@ -272,7 +297,11 @@ function TeamView({ analysis, mode }: { analysis: TeamAnalysis; mode: StatMode }
           <Text style={styles.cardNote}>棒をタップすると、その試合の値が出ます</Text>
         )}
       </Card>
+    </>
+  );
 
+  const periodBlock = (
+    <>
       <SectionTitle>Q別の平均得点</SectionTitle>
       <Card>
         <View style={styles.cardHead}>
@@ -286,7 +315,11 @@ function TeamView({ analysis, mode }: { analysis: TeamAnalysis; mode: StatMode }
           format={(v) => (Number.isInteger(v) ? String(v) : one(v))}
         />
       </Card>
+    </>
+  );
 
+  const bandBlock = (
+    <>
       <SectionTitle>時間帯別の平均得点</SectionTitle>
       <Card>
         {analysis.timedGames > 0 ? (
@@ -318,7 +351,11 @@ function TeamView({ analysis, mode }: { analysis: TeamAnalysis; mode: StatMode }
           </Text>
         )}
       </Card>
+    </>
+  );
 
+  const unitBlock = (
+    <>
       <SectionTitle>5人の組み合わせ</SectionTitle>
       <Card style={styles.table}>
         {analysis.units.length > 0 ? (
@@ -360,7 +397,11 @@ function TeamView({ analysis, mode }: { analysis: TeamAnalysis; mode: StatMode }
           </Text>
         )}
       </Card>
+    </>
+  );
 
+  const shotBlock = (
+    <>
       <SectionTitle>シュート成功率</SectionTitle>
       <Card>
         {SHOTS.map((s) => (
@@ -382,7 +423,11 @@ function TeamView({ analysis, mode }: { analysis: TeamAnalysis; mode: StatMode }
         ))}
         <Text style={styles.cardNote}>外したシュートを記録していない試合は、成功率が高く出ます</Text>
       </Card>
+    </>
+  );
 
+  const allBlock = (
+    <>
       <SectionTitle>全項目（{mode === 'avg' ? '1試合平均' : '合計'}）</SectionTitle>
       <Card style={styles.table}>
         <View style={[styles.tr, styles.trHead]}>
@@ -404,6 +449,40 @@ function TeamView({ analysis, mode }: { analysis: TeamAnalysis; mode: StatMode }
       </Card>
     </>
   );
+
+  return (
+    <>
+      <View style={styles.tiles}>
+        {tile('戦績', `${analysis.wins}-${analysis.losses}`, analysis.draws > 0 ? `勝-敗・${analysis.draws}分` : '勝-敗')}
+        {tile('平均得点', one(avgFor), `失点 ${one(avgAgainst)}`)}
+        {tile('得失点差', `${diff > 0 ? '+' : ''}${one(diff)}`, '1試合あたり')}
+      </View>
+
+      {roomy ? (
+        <View style={styles.columns}>
+          <View style={styles.half}>
+            {trendBlock}
+            {periodBlock}
+            {bandBlock}
+            {shotBlock}
+          </View>
+          <View style={styles.half}>
+            {allBlock}
+            {unitBlock}
+          </View>
+        </View>
+      ) : (
+        <>
+          {trendBlock}
+          {periodBlock}
+          {bandBlock}
+          {unitBlock}
+          {shotBlock}
+          {allBlock}
+        </>
+      )}
+    </>
+  );
 }
 
 function PlayersView(props: {
@@ -417,6 +496,7 @@ function PlayersView(props: {
 }) {
   const { analysis, mode, range, sortKey, onSort, locked } = props;
   const router = useRouter();
+  const roomy = useRoomy();
   const sortCol = statColumn(sortKey);
   // 値の大きい順。成功率が出せない選手（試投なし）は最後に回す
   const value = (p: TeamAnalysis['players'][number]) => statValue(sortCol, p.line, p.games, mode) ?? -1;
@@ -448,6 +528,7 @@ function PlayersView(props: {
         columns={STAT_COLUMNS}
         mode={mode}
         headLabel="選手"
+        headWidth={roomy ? 150 : undefined}
         leadLabel="試合"
         sortKey={sortKey}
         onSort={onSort}
@@ -469,6 +550,10 @@ function PlayersView(props: {
 
 const styles = StyleSheet.create({
   container: { ...page, padding: 20, gap: 12, paddingBottom: 32 },
+  axisRoomy: { width: 190 },
+  containerRoomy: { maxWidth: ROOMY_PAGE_WIDTH },
+  columns: { flexDirection: 'row', alignItems: 'flex-start', gap: 20 },
+  half: { flex: 1, minWidth: 0, gap: 12 },
   flex: { flex: 1, minWidth: 0 },
   title: { fontSize: 26, fontWeight: '800', color: colors.text },
   label: { width: 34, fontSize: 12, fontWeight: '700', color: colors.sub },
@@ -479,7 +564,8 @@ const styles = StyleSheet.create({
   bold: { fontWeight: '800' },
   unitNote: { padding: 12 },
   modes: { width: 190 },
-  modesWide: { width: 270 },
+  // 閉じた iPhone Duo では270が入りきらないので、縮められるようにする
+  modesWide: { width: 270, flexShrink: 1 },
   empty: { color: colors.sub, fontSize: 14, paddingVertical: 12 },
   chips: { flexGrow: 0 },
   tiles: { flexDirection: 'row', gap: 10 },

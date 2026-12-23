@@ -1,5 +1,5 @@
 import { useRef, useState, type ComponentRef } from 'react';
-import { Modal, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { captureRef } from 'react-native-view-shot';
 import { WebView } from 'react-native-webview';
@@ -25,12 +25,12 @@ const REPORT_HEIGHT = `(function(){var h=function(){window.ReactNativeWebView.po
 export function ShareSheet(props: { visible: boolean; html: string; name: string; onClose: () => void }) {
   const topPad = useTabletLandscapePad();
   const { visible, html, name, onClose } = props;
-  const { width } = useWindowDimensions();
+  // シートの幅は、画面ではなく、実際に置ける幅に合わせる
+  const [sheetWidth, setSheetWidth] = useState(0);
   const sheetRef = useRef<ComponentRef<typeof View>>(null);
   const [busy, setBusy] = useState(false);
   const [contentHeight, setContentHeight] = useState<number | null>(null);
 
-  const sheetWidth = Math.min(width, WIDE_PAGE_WIDTH) - 24;
   const scale = sheetWidth / SHEET_WIDTH;
   // 内容がA4より短くても、1枚分の高さは確保する
   const sheetHeight = Math.max(sheetWidth * A4_RATIO, (contentHeight ?? 0) * scale);
@@ -64,10 +64,12 @@ export function ShareSheet(props: { visible: boolean; html: string; name: string
             <Button title="閉じる" small variant="secondary" onPress={onClose} />
           </Row>
           <ScrollView contentContainerStyle={styles.body}>
+            <View onLayout={(e) => setSheetWidth(Math.floor(e.nativeEvent.layout.width))} />
             <View ref={sheetRef} collapsable={false} style={[styles.sheet, { width: sheetWidth, height: sheetHeight }]}>
-              {visible && (
+              {visible && sheetWidth > 0 && (
                 <WebView
                   originWhitelist={['*']}
+                  contentMode="mobile"
                   source={{ html }}
                   style={styles.webview}
                   scrollEnabled={false}

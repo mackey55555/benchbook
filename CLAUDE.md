@@ -46,6 +46,8 @@
 - 確認・通知はOS標準のアラート（`Alert.alert`）を使わず、`@/ui/dialog` の `showDialog` を使う（iOSではアラートで画面が縦に回転するため）。Modal の中身の最後には `<DialogHost />` を置く
 - アイコン・スプラッシュ（`assets/`、`app.config.ts`）の変更はOTAで配れない
 - グラフは [src/ui/charts.tsx](src/ui/charts.tsx) の部品（View で描画。SVGライブラリは未導入）を使い、系列色は `colors.chartOwn`（自チーム）と `colors.chartOpp`（相手）に固定する
+- 広い画面（開いたiPhone Duo・横向きのiPad）で並べて見せるかは、端末の種類ではなく `src/ui/device.ts` の `useRoomy` で決める（開閉・回転で変わるため）
+- `WebView` には `contentMode="mobile"` を付ける（iPadの既定では、紙面が枠に合わせて縮まらず右端が切れる）
 - 縦画面のタブ（`src/app/(tabs)/`）はヘッダーなし。画面上部の余白は `useSafeAreaInsets` で自前に取る
 
 ## OTA

@@ -1,4 +1,4 @@
-import { buildBoxScore, buildRunningScore, deriveGameState, describeEvent } from '../stats';
+import { buildBoxScore, buildRunningScore, deriveGameState, describeEvent, recentPlays } from '../stats';
 import { ev, foul, resetSeq, roster } from './helpers';
 
 beforeEach(resetSeq);
@@ -144,5 +144,32 @@ describe('describeEvent', () => {
     expect(describeEvent(foul('A', null, 'C'), players)).toBe('A ベンチ F(C)');
     expect(describeEvent(ev('TIMEOUT', 'B', null), players)).toBe('B TO');
     expect(describeEvent(ev('PERIOD_END', null, null, 5), players)).toBe('OT1終了');
+  });
+});
+
+describe('recentPlays', () => {
+  it('新しい順に、得点の記録にはその時点のスコアを付けて返す', () => {
+    const events = [
+      ev('FG2_MADE', 'A', 'A4', 1),
+      ev('FG3_MADE', 'B', 'B7', 1),
+      ev('DREB', 'A', 'A5', 1),
+      ev('FT_MADE', 'A', 'A5', 1),
+    ];
+    const plays = recentPlays(events, players, 3);
+    expect(plays.map((p) => p.event.type)).toEqual(['FT_MADE', 'DREB', 'FG3_MADE']);
+    expect(plays.map((p) => p.score)).toEqual([{ A: 3, B: 3 }, null, { A: 2, B: 3 }]);
+  });
+
+  it('取り消した記録・残り2分・Qの終了は出さず、印は出す', () => {
+    const events = [
+      { ...ev('FG2_MADE', 'A', 'A4', 4), voidedAt: 1 },
+      ev('PERIOD_END', null, null, 3),
+      ev('L2M', null, null, 4),
+      ev('MARK', null, null, 4),
+      ev('FG2_MADE', 'B', 'B8', 4),
+    ];
+    const plays = recentPlays(events, players, 10);
+    expect(plays.map((p) => p.event.type)).toEqual(['FG2_MADE', 'MARK']);
+    expect(plays[0].score).toEqual({ A: 0, B: 2 });
   });
 });

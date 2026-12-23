@@ -5,7 +5,7 @@ jest.mock('react-native', () => ({
 }));
 
 // eslint-disable-next-line import/first -- react-native の差し替えを先に済ませる
-import { isFoldable, looksFoldable } from '../device';
+import { isFoldable, isRoomy, looksFoldable } from '../device';
 
 describe('looksFoldable', () => {
   it('iPhone Duo の外側・内側の画面は折りたたみとみなす', () => {
@@ -24,5 +24,20 @@ describe('looksFoldable', () => {
 
   it('起動時の画面がふつうのiPhoneなら isFoldable は false', () => {
     expect(isFoldable).toBe(false);
+  });
+});
+
+describe('isRoomy', () => {
+  it('開いた iPhone Duo と横向きの iPad は広い画面とみなす', () => {
+    expect(isRoomy(951, 669)).toBe(true);
+    expect(isRoomy(1133, 744)).toBe(true);
+    expect(isRoomy(1032, 1376)).toBe(true);
+  });
+
+  it('閉じた iPhone Duo、縦向きの小さい iPad、横向きのふつうのiPhoneは含めない', () => {
+    expect(isRoomy(466, 678)).toBe(false);
+    expect(isRoomy(669, 951)).toBe(false);
+    expect(isRoomy(834, 1210)).toBe(false);
+    expect(isRoomy(956, 440)).toBe(false);
   });
 });

@@ -71,5 +71,8 @@ export const MIN_TAP = 56;
  */
 export const page = { width: '100%', maxWidth: 720, alignSelf: 'center' } as const;
 
+/** 広い画面で、2列に並べるときの中身の幅の上限 */
+export const ROOMY_PAGE_WIDTH = 1240;
+
 /** スコアシートや表を出す画面の幅の上限。紙面を大きく見せたいので、ほかの画面より広くする */
 export const WIDE_PAGE_WIDTH = 960;

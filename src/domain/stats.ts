@@ -342,6 +342,38 @@ export function describeEvent(e: GameEvent, roster: readonly RosterEntry[]): str
   return `${side} ${who} ${what}${clock}`;
 }
 
+export interface RecentPlay {
+  event: GameEvent;
+  /** 時刻を除いた内容 */
+  text: string;
+  /** 選手の氏名（なければ空） */
+  name: string;
+  /** 得点になった記録では、その時点のスコア */
+  score: Record<Side, number> | null;
+}
+
+/** 入力画面に常に出す、直近の記録。新しい順。「残り2分」とQの終了は出さない */
+export function recentPlays(
+  events: readonly GameEvent[],
+  roster: readonly RosterEntry[],
+  limit: number,
+): RecentPlay[] {
+  const score: Record<Side, number> = { A: 0, B: 0 };
+  const plays: RecentPlay[] = [];
+  for (const event of activeEvents(events)) {
+    const points = pointsOf(event.type);
+    if (event.side) score[event.side] += points;
+    if (event.type === 'L2M' || event.type === 'PERIOD_END') continue;
+    plays.push({
+      event,
+      text: describeEvent({ ...event, clockSeconds: null }, roster),
+      name: roster.find((r) => r.id === event.rosterId)?.name ?? '',
+      score: points > 0 ? { ...score } : null,
+    });
+  }
+  return plays.slice(-limit).reverse();
+}
+
 /** 選手を選ばずに記録した「チーム」の行（チームのTO・リバウンド）。合計から選手の分を引いて出す */
 export function teamOnlyLine(team: TeamBoxScore): BoxScoreLine {
   const line = emptyLine(null, '', 'チーム');
