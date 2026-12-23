@@ -28,19 +28,20 @@ import {
 } from '@/db/repo';
 import { clockSeconds, clockStamp, clockToDigits, isClockRunning, isClockUsed } from '@/domain/clock';
 import { PRACTICE_GAME_ID, practiceStep } from '@/domain/practice';
-import { ON_COURT_MAX, clockDigitsLabel, parseClockDigits, periodSeconds } from '@/domain/lineup';
+import { ON_COURT_MAX, clockDigitsLabel, formatClock, parseClockDigits, periodSeconds } from '@/domain/lineup';
 import { layoutPlayerGrid } from '@/domain/playerGrid';
 import { RULES, activeEvents, periodLabel } from '@/domain/rules';
-import { deriveGameState, describeEvent, type PlayerState, type TeamState } from '@/domain/stats';
+import { deriveGameState, describeEvent, recentPlays, type PlayerState, type TeamState } from '@/domain/stats';
 import {
   BENCH_FOUL_KINDS,
   PLAYER_FOUL_KINDS,
   type EventType,
+  type GameEvent,
   type FoulKind,
   type Side,
 } from '@/domain/types';
 import { Button, Chip, Row } from '@/ui/components';
-import { landscapeTopInset, z } from '@/ui/device';
+import { isRoomy, landscapeTopInset, z } from '@/ui/device';
 import { DEFAULT_FT, EventLogSheet } from '@/ui/EventLogSheet';
 import { FoulBoard } from '@/ui/FoulBoard';
 import { GameClock } from '@/ui/GameClock';
@@ -118,6 +119,8 @@ export default function LiveScreen() {
   const [selected, setSelected] = useState<Selection | null>(null);
   const [foulSheet, setFoulSheet] = useState<{ kind: FoulKind; ft: number } | null>(null);
   const [logOpen, setLogOpen] = useState(false);
+  // 「直近の記録」から、修正を直接開いた記録
+  const [logEvent, setLogEvent] = useState<GameEvent | null>(null);
   const [foulsOpen, setFoulsOpen] = useState(false);
   // 試合中の背番号追加（開始時に相手の番号が全員分かっていない場合のため）
   const [adding, setAdding] = useState<{ side: Side; number: string } | null>(null);
@@ -134,7 +137,10 @@ export default function LiveScreen() {
   const [clockAtOpen, setClockAtOpen] = useState('');
   // 記録できなかった理由など、一時的に知らせる文言（次の操作で消える）
   const [notice, setNotice] = useState<string | null>(null);
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  // 広い画面では、直近の記録を常に出し、選手のボタンに氏名と得点も出す
+  const roomy = isRoomy(width, height);
+  const playRows = height >= 800 ? 5 : 4;
 
   // 練習用の試合では、次に押す場所を1つずつ案内する
   const practice = gameId === PRACTICE_GAME_ID;
@@ -167,6 +173,11 @@ export default function LiveScreen() {
             .map((e) => describeEvent(e, bundle.roster))
         : [],
     [bundle],
+  );
+
+  const plays = useMemo(
+    () => (bundle && roomy ? recentPlays(bundle.events, bundle.roster, playRows) : []),
+    [bundle, roomy, playRows],
   );
 
   // 入力できない状態（準備中・終了・照合待ち）なら該当画面へ移る
@@ -408,6 +419,18 @@ export default function LiveScreen() {
         >
           {p.roster.number}
         </Text>
+        {roomy && !compact && !out && (
+          <>
+            {p.roster.name !== '' && (
+              <Text style={[styles.playerName, active && { color: colors.primaryText }]} numberOfLines={1}>
+                {p.roster.name}
+              </Text>
+            )}
+            {p.points > 0 && (
+              <Text style={[styles.playerPoints, active && { color: colors.primaryText }]}>{p.points}点</Text>
+            )}
+          </>
+        )}
         {out ? (
           <Text style={[styles.outText, compact && styles.outTextCompact, p.onCourt && { color: colors.danger }]}>
             {STATUS_TEXT[p.status as 'fouledOut' | 'disqualified']}
@@ -596,6 +619,44 @@ export default function LiveScreen() {
     );
   };
 
+  const openLog = (event: GameEvent | null) => {
+    setLogEvent(event);
+    setLogOpen(true);
+  };
+
+  // 広い画面で常に出す、直近の記録。行をタップすると、その記録の修正を開く
+  const playsPanel = () => (
+    <View style={[styles.plays, { height: playRows * PLAY_ROW + (playRows - 1) }]}>
+      {plays.length === 0 && <Text style={styles.playsEmpty}>ここに直近の記録が出ます。タップで直せます</Text>}
+      {plays.map(({ event: e, text, name, score }, i) => (
+        <Pressable
+          key={e.id}
+          accessibilityRole="button"
+          accessibilityLabel={`${text}${score ? ` ${score.A}対${score.B}` : ''}`}
+          accessibilityHint="タップでこの記録を直す"
+          disabled={practice}
+          // 印は直す内容がないので、ログを開く
+          onPress={() => openLog(e.type === 'MARK' ? null : e)}
+          style={({ pressed }) => [styles.play, i > 0 && styles.playLine, pressed && styles.pressed]}
+        >
+          <Text num style={styles.playClock}>
+            {e.clockSeconds !== null ? formatClock(e.clockSeconds) : periodLabel(e.period)}
+          </Text>
+          <Text style={[styles.playText, e.side && { color: sideColor(e.side) }]} numberOfLines={1}>
+            {text}
+            {name !== '' && <Text style={styles.playName}>　{name}</Text>}
+          </Text>
+          {score && (
+            <Text num style={styles.playScore}>
+              {score.A}-{score.B}
+            </Text>
+          )}
+          {!practice && <Ionicons name="create-outline" size={z(15)} color={colors.sub} />}
+        </Pressable>
+      ))}
+    </View>
+  );
+
   // 残り時間の入力エラーはシート内に表示する（アラートは出さない）
   const periodLength = periodSeconds(period, game);
   const subClockError =
@@ -687,7 +748,7 @@ export default function LiveScreen() {
             accessibilityRole="button"
             accessibilityLabel={step ? `練習 ${step.index}/${step.total} ${step.text}` : '記録ログを開く'}
             onPress={() => {
-              if (!step) setLogOpen(true);
+              if (!step) openLog(null);
             }}
             style={[
               styles.strip,
@@ -724,14 +785,18 @@ export default function LiveScreen() {
                     <Text style={[styles.stripMain, !selected && { color: colors.sub }]} numberOfLines={1}>
                       {selected ? `${selectedLabel} の記録をえらぶ` : '選手をタップ'}
                     </Text>
-                    <Text style={styles.stripRecent} numberOfLines={1}>
-                      {recent.length ? `直前：${recent[0]}` : '記録なし'}
-                    </Text>
+                    {!roomy && (
+                      <Text style={styles.stripRecent} numberOfLines={1}>
+                        {recent.length ? `直前：${recent[0]}` : '記録なし'}
+                      </Text>
+                    )}
                   </>
                 )}
               </>
             )}
           </Pressable>
+
+          {roomy && playsPanel()}
 
           {ACTIONS.map((row, r) => (
             <View key={r} style={styles.gridRow}>
@@ -769,7 +834,7 @@ export default function LiveScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={marks > 0 ? `ログ 印${marks}件` : 'ログ'}
-              onPress={() => setLogOpen(true)}
+              onPress={() => openLog(null)}
               style={styles.util}
             >
               <Text style={styles.utilText} numberOfLines={1}>
@@ -1062,7 +1127,7 @@ export default function LiveScreen() {
         <DialogHost />
       </Modal>
 
-      <EventLogSheet visible={logOpen} bundle={bundle} onClose={() => setLogOpen(false)} onChanged={reload} />
+      <EventLogSheet visible={logOpen} bundle={bundle} editEvent={logEvent} onClose={() => setLogOpen(false)} onChanged={reload} />
 
       <TopSheet visible={foulsOpen} title="ファウル状況" onClose={() => setFoulsOpen(false)}>
         <FoulBoard
@@ -1075,7 +1140,7 @@ export default function LiveScreen() {
 
       <TopSheet visible={scoreOpen} title="ランニングスコア（現在まで）" onClose={() => setScoreOpen(false)}>
         <View style={[styles.scoreSheet, { height: height - 130 }]}>
-          {scoreOpen && <WebView originWhitelist={['*']} source={{ html: scoreHtml }} style={styles.webview} />}
+          {scoreOpen && <WebView originWhitelist={['*']} contentMode="mobile" source={{ html: scoreHtml }} style={styles.webview} />}
         </View>
       </TopSheet>
     </View>
@@ -1083,6 +1148,8 @@ export default function LiveScreen() {
 }
 
 const GAP = 5;
+/** 「直近の記録」の1行の高さ */
+const PLAY_ROW = z(36);
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
@@ -1157,6 +1224,16 @@ const styles = StyleSheet.create({
   webview: { flex: 1, backgroundColor: colors.card },
   clockDisplay: { minWidth: z(96), textAlign: 'center', fontSize: z(34), color: colors.text },
   stripRecent: { flex: 1, minWidth: z(0), textAlign: 'right', fontSize: z(12), fontWeight: '700', color: colors.mute },
+  plays: { borderRadius: 12, backgroundColor: colors.card, paddingHorizontal: 12, overflow: 'hidden' },
+  playsEmpty: { fontSize: z(12), color: colors.sub, textAlign: 'center', marginTop: z(14) },
+  play: { height: PLAY_ROW, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  playLine: { borderTopWidth: 1, borderTopColor: colors.line },
+  playClock: { width: z(40), fontSize: z(15), color: colors.sub },
+  playText: { flex: 1, minWidth: 0, fontSize: z(14), fontWeight: '800', color: colors.text },
+  playName: { fontSize: z(12), fontWeight: '700', color: colors.sub },
+  playScore: { fontSize: z(17), color: colors.text },
+  playerName: { maxWidth: '92%', fontSize: z(11), fontWeight: '700', color: colors.sub },
+  playerPoints: { position: 'absolute', top: 2, left: 6, fontSize: z(11), fontWeight: '700', color: colors.text },
   utilRow: { height: z(40), flexDirection: 'row', gap: GAP },
   util: {
     flex: 1,

@@ -77,6 +77,8 @@ type Target =
 
 const KEYPAD = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '⌫'];
 const isSub = (e: GameEvent) => e.type === 'SUB_IN' || e.type === 'SUB_OUT';
+/** タイムアウトと交代は、残り時間だけを直せる */
+const editKind = (e: GameEvent) => (e.type === 'TIMEOUT' || isSub(e) ? 'time' : 'edit');
 const clockDigits = (seconds: number | null) =>
   seconds === null ? '' : `${Math.floor(seconds / 60)}${String(seconds % 60).padStart(2, '0')}`.replace(/^0+(?=\d)/, '');
 
@@ -89,11 +91,13 @@ export function EventLogSheet(props: {
   visible: boolean;
   bundle: GameBundle;
   period?: number;
+  /** 渡すと、一覧を出さずに、この記録の修正をすぐ開く（保存・キャンセルで閉じる） */
+  editEvent?: GameEvent | null;
   onClose: () => void;
   onChanged: () => void;
 }) {
   const topPad = useTabletLandscapePad();
-  const { visible, bundle, period, onClose, onChanged } = props;
+  const { visible, bundle, period, editEvent, onClose, onChanged } = props;
   const [filter, setFilter] = useState<number | 'all'>(period ?? 'all');
   const [target, setTarget] = useState<Target | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -106,10 +110,13 @@ export function EventLogSheet(props: {
     setWasVisible(visible);
     if (visible) {
       setFilter(period ?? 'all');
-      setTarget(null);
       setPlacing(false);
+      if (editEvent) startEdit(editEvent, editKind(editEvent));
+      else setTarget(null);
     }
   }
+  /** 修正をやめる・終える。直接開いたときは、一覧に戻らず閉じる */
+  const finishEdit = () => (editEvent ? onClose() : setTarget(null));
 
   const events = useMemo(
     () =>
@@ -123,7 +130,7 @@ export function EventLogSheet(props: {
     return Array.from({ length: max }, (_, i) => i + 1);
   }, [bundle]);
 
-  const startEdit = (e: GameEvent, kind: 'edit' | 'time') => {
+  function startEdit(e: GameEvent, kind: 'edit' | 'time') {
     setTarget({ kind, event: e });
     setDraft({
       side: e.side ?? 'A',
@@ -133,7 +140,7 @@ export function EventLogSheet(props: {
       ftAwarded: e.ftAwarded ?? 0,
       clock: clockDigits(e.clockSeconds),
     });
-  };
+  }
 
   const startInsert = (at: InsertPosition | null, insertInto: number) => {
     setPlacing(false);
@@ -163,7 +170,7 @@ export function EventLogSheet(props: {
       else addEvent(db, { gameId: bundle.game.id, period: target.period, ...content });
     });
     onChanged();
-    if (ok) setTarget(null);
+    if (ok) finishEdit();
   };
 
   const remove = (e: GameEvent) =>
@@ -175,6 +182,7 @@ export function EventLogSheet(props: {
         onPress: () => {
           voidEvent(db, e.id);
           onChanged();
+          if (editEvent) onClose();
         },
       },
     ]);
@@ -306,7 +314,11 @@ export function EventLogSheet(props: {
               }時間を直しても、記録の順番は変わりません。`}
         </Text>
         <Row style={styles.editButtons}>
-          <Button title="キャンセル" variant="secondary" onPress={() => setTarget(null)} style={styles.flex} />
+          {/* 一覧を通らずに開いたときは、ここから削除もできるようにする。交代は出入りが対なので、ログの一覧で扱う */}
+          {editEvent && !isSub(editEvent) && (
+            <Button title="削除" variant="ghost" onPress={() => remove(editEvent)} />
+          )}
+          <Button title="キャンセル" variant="secondary" onPress={finishEdit} style={styles.flex} />
           <Button
             title={target.kind === 'insert' ? '追加' : '保存'}
             onPress={save}

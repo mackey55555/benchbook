@@ -164,7 +164,7 @@ export default function CheckScreen() {
       />
       <TopSheet visible={sheetOpen} title="ランニングスコア（現在まで）" onClose={() => setSheetOpen(false)}>
         <View style={[styles.sheet, { height: height - 130 }]}>
-          {sheetOpen && <WebView originWhitelist={['*']} source={{ html: sheetHtml }} style={styles.webview} />}
+          {sheetOpen && <WebView originWhitelist={['*']} contentMode="mobile" source={{ html: sheetHtml }} style={styles.webview} />}
         </View>
       </TopSheet>
     </SafeAreaView>
